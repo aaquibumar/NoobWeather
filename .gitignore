@@ -1,0 +1,11 @@
+.DS_Store
+*.before-*
+*.backup-*
+*.bak
+*.log
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.DerivedData/

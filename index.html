@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081426">
+  <meta name="description" content="NoobWeather — a beautiful live weather dashboard with forecasts, air quality and weather details.">
+  <title>NoobWeather — Weather, beautifully clear</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://api.open-meteo.com">
+  <link rel="preconnect" href="https://geocoding-api.open-meteo.com">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="NoobWeather home">
+        <span class="brand-mark">☁</span><span>Noob<span class="brand-accent">Weather</span></span>
+      </a>
+      <div class="top-actions">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input id="city-search" type="search" placeholder="Search city..." autocomplete="off" aria-label="Search city">
+          <button id="search-button" class="search-button" aria-label="Search">↵</button>
+          <div id="search-results" class="search-results hidden"></div>
+        </div>
+        <button id="location-button" class="icon-button" title="Use my location" aria-label="Use my location">◎</button>
+        <button id="unit-toggle" class="unit-toggle" title="Switch temperature units"><span class="unit-active">°C</span><span>°F</span></button>
+      </div>
+    </header>
+
+    <main>
+      <div class="welcome-row">
+        <div><p class="eyebrow">YOUR WEATHER, AT A GLANCE</p><h1>Weather that feels <span>closer.</span></h1></div>
+        <div class="date-chip"><span class="live-dot"></span><span id="today-label">Loading local time…</span></div>
+      </div>
+
+      <section class="hero-grid">
+        <article class="glass-card current-card">
+          <div class="card-topline"><div><p class="eyebrow">CURRENT WEATHER</p><h2 id="place-name">Finding your sky…</h2><p id="place-meta" class="muted">Allow location or search for a city</p></div><div id="condition-icon" class="weather-art" aria-hidden="true">☁️</div></div>
+          <div class="temperature-row"><div><div class="temperature"><span id="current-temp">--</span><sup id="temp-unit">°C</sup></div><p id="condition-text" class="condition">Getting conditions…</p></div><div class="feels-block"><span class="muted">FEELS LIKE</span><strong id="feels-like">--°</strong><span id="high-low" class="muted">H: --° L: --°</span></div></div>
+          <div class="current-footer"><span id="updated-label">Live weather</span><span id="daylight-label">☼ Daylight details loading</span></div>
+        </article>
+        <article class="glass-card highlight-card">
+          <div class="card-heading"><div><p class="eyebrow">TODAY'S OUTLOOK</p><h3>At a glance</h3></div><span class="heading-icon">✦</span></div>
+          <div class="highlight-grid">
+            <div class="highlight"><span class="metric-icon">💧</span><span class="metric-label">Humidity</span><strong id="humidity">--%</strong><small>Relative humidity</small></div>
+            <div class="highlight"><span class="metric-icon">💨</span><span class="metric-label">Wind</span><strong id="wind">--</strong><small id="wind-direction">Wind speed</small></div>
+            <div class="highlight"><span class="metric-icon">☔</span><span class="metric-label">Precipitation</span><strong id="precip">-- mm</strong><small>Today's total</small></div>
+            <div class="highlight"><span class="metric-icon">☀️</span><span class="metric-label">UV index</span><strong id="uv">--</strong><small id="uv-label">UV exposure</small></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="section-block map-section">
+        <div class="section-heading"><div><p class="eyebrow">EXPLORE THE SKY</p><h2>Weather map</h2></div><span class="muted">Explore your selected location</span></div>
+        <article id="map-card" class="glass-card map-card">
+          <div class="map-toolbar">
+            <div class="map-location"><span class="live-dot"></span><span id="map-place-label">Loading location…</span></div>
+            <div class="map-controls">
+              <button id="map-base" class="map-layer active">Map</button>
+              <button id="map-radar" class="map-layer">Rain radar</button>
+              <button id="map-coverage" class="map-layer">Radar coverage</button>
+              <button id="map-temperature" class="map-layer" type="button">Temperature</button>
+              <button id="map-precipitation" class="map-layer" type="button">Precipitation</button>
+              <button id="map-wind" class="map-layer" type="button">Wind</button>
+              <button id="map-wind-flow" class="map-layer" type="button">Wind Flow</button>
+              <button id="map-pressure" class="map-layer" type="button">Pressure</button>
+              <button id="map-locate" class="map-layer">Center on city</button>
+              <button id="map-fullscreen" class="map-layer" type="button">Full screen</button>
+            </div>
+          </div>
+          <div class="radar-opacity-control">
+            <label for="radar-opacity">Radar opacity</label>
+            <input id="radar-opacity" type="range" min="10" max="100" value="65" step="5" aria-label="Radar opacity">
+            <span id="radar-opacity-value">65%</span>
+          </div>
+          <div id="weather-map" role="application" aria-label="Interactive map showing the selected city"></div>
+          <div id="radar-timeline" class="radar-timeline">
+            <div class="radar-timeline-heading">
+              <span class="radar-legend-title">RADAR PLAYBACK</span>
+              <span id="radar-time-label">Load radar to begin</span>
+            </div>
+            <input id="radar-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Radar timeline">
+            <div class="radar-playback-controls">
+              <button id="radar-prev" class="map-layer" type="button" disabled>Previous</button>
+              <button id="radar-play" class="map-layer" type="button" disabled>Play</button>
+              <button id="radar-next" class="map-layer" type="button" disabled>Next</button>
+              <button id="radar-refresh" class="map-layer" type="button">Refresh frames</button>
+            </div>
+            <p class="radar-timeline-note">Historical radar frames only. Playback speed: approximately 1 frame per second.</p>
+          </div>
+
+          <div class="forecast-map-timeline">
+            <div class="radar-timeline-heading">
+              <span class="radar-legend-title">HOURLY WEATHER EXPLORER</span>
+              <span id="forecast-map-time">Loading forecast…</span>
+            </div>
+            <input id="forecast-map-slider" type="range" min="0" max="23" value="0" step="1" aria-label="Explore hourly weather forecast">
+            <div id="forecast-map-details" class="forecast-map-details">
+              <span>Temperature: --</span>
+              <span>Rain: --</span>
+              <span>Clouds: --</span>
+              <span>Wind: --</span>
+            </div>
+            <p class="radar-timeline-note">Move the slider to explore the forecast for each upcoming hour. Forecast values are for the selected city.</p>
+          </div>
+
+          <div class="radar-legend" aria-label="Radar map legend">
+            <div class="radar-legend-title">RADAR LEGEND</div>
+            <div class="radar-intensity">
+              <span>Relative echo intensity (illustrative)</span>
+              <div class="radar-intensity-gradient"></div>
+              <div class="radar-intensity-labels"><span>Weaker</span><span>Stronger</span></div>
+            </div>
+            <div class="radar-legend-items">
+              <div class="radar-legend-item">
+                <span class="legend-swatch legend-rain"></span>
+                <span>Precipitation echoes</span>
+              </div>
+              <div class="radar-legend-item">
+                <span class="legend-swatch legend-coverage"></span>
+                <span>Radar coverage layer</span>
+              </div>
+              <div class="radar-legend-item">
+                <span class="legend-swatch legend-clear"></span>
+                <span>Transparent / no visible overlay</span>
+              </div>
+            </div>
+          </div>
+          <div class="wind-flow-legend" aria-label="Wind speed legend">
+            <div class="radar-legend-title">WIND SPEED</div>
+            <div class="wind-flow-legend-items">
+              <div class="radar-legend-item">
+                <span class="wind-swatch wind-light"></span>
+                <span>Light · 0–9 km/h</span>
+              </div>
+              <div class="radar-legend-item">
+                <span class="wind-swatch wind-moderate"></span>
+                <span>Moderate · 10–24 km/h</span>
+              </div>
+              <div class="radar-legend-item">
+                <span class="wind-swatch wind-strong"></span>
+                <span>Strong · 25–39 km/h</span>
+              </div>
+              <div class="radar-legend-item">
+                <span class="wind-swatch wind-very-strong"></span>
+                <span>Very strong · 40+ km/h</span>
+              </div>
+            </div>
+          </div>
+          <p class="map-note">Map © OpenStreetMap contributors · Radar imagery © RainViewer. Radar availability and update times depend on the provider.</p>
+        </article>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading"><div><p class="eyebrow">PLAN YOUR DAY</p><h2>Hourly forecast</h2></div><span class="muted" id="hourly-caption">Next 24 hours</span></div>
+        <div id="hourly-list" class="hourly-list glass-card"><div class="skeleton">Loading hourly forecast…</div></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading"><div><p class="eyebrow">THE WEEK AHEAD</p><h2>7-day forecast</h2></div><span class="muted">A little look ahead</span></div>
+        <div id="daily-list" class="daily-list glass-card"><div class="skeleton">Loading weekly forecast…</div></div>
+      </section>
+
+      <section class="lower-grid">
+        <article class="glass-card detail-card">
+          <div class="card-heading"><div><p class="eyebrow">ATMOSPHERE</p><h3>Air quality</h3></div><span class="heading-icon">◉</span></div>
+          <div class="aqi-row"><div class="aqi-number" id="aqi-number">--</div><div><strong id="aqi-status">Checking air quality</strong><p id="aqi-description" class="muted">European AQI scale</p></div></div>
+          <div class="aqi-track"><span id="aqi-bar"></span></div>
+          <div class="pollutants">
+            <div><span>PM2.5</span><strong id="pm25">--</strong><small>μg/m³</small></div>
+            <div><span>PM10</span><strong id="pm10">--</strong><small>μg/m³</small></div>
+            <div><span>O₃</span><strong id="ozone">--</strong><small>μg/m³</small></div>
+          </div>
+          <p class="tiny-note">Air quality is indicative and may differ from local regulatory monitoring.</p>
+        </article>
+        <article class="glass-card detail-card sun-card">
+          <div class="card-heading"><div><p class="eyebrow">DAYLIGHT</p><h3>Sunrise & sunset</h3></div><span class="heading-icon">☼</span></div>
+          <div class="sun-times"><div><span class="sun-symbol">🌅</span><span class="muted">SUNRISE</span><strong id="sunrise">--:--</strong></div><div><span class="sun-symbol">🌇</span><span class="muted">SUNSET</span><strong id="sunset">--:--</strong></div></div>
+          <div class="sun-path"><div class="sun-path-line"></div><span class="sun-path-start">◦</span><span class="sun-path-center">☀</span><span class="sun-path-end">◦</span></div>
+          <p id="day-length" class="muted sun-length">Daylight duration: --</p>
+        </article>
+      </section>
+
+      <section id="notice" class="notice hidden" role="status"></section>
+      <footer><div class="brand footer-brand"><span class="brand-mark">☁</span><span>Noob<span class="brand-accent">Weather</span></span></div><p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. Forecasts are informational, not official emergency alerts.</p><p class="footer-small">Made for curious skies ✦</p></footer>
+    </main>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
